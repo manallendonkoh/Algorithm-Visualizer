@@ -30,6 +30,7 @@ class Node:
         self.posy=pos_y
         self.mode=0
         self.type=type
+        
         self.path_dic={}
         self.rect=pygame.Rect(pos_x-10,pos_y-10,20,20)
         self.rect.center=(pos_x,pos_y)
@@ -38,26 +39,37 @@ class Node:
     def draw_node(self,surf):
         pygame.draw.circle(surf,self.mode_dic[self.mode],(self.posx,self.posy),10)
 
+class Decoy:
+    #decoy then queue
+    def __init__(self,msg,dic):
+        self.msg=msg
+        self.path_dic=dic
+        self.direction=''
+
 def initialise():
-    global slide_color,count_input
+    global slide_color,count_input,my_node,msg,end
     pygame.init()
     width=1270
     height=740
     screen=pygame.display.set_mode((width,height))
     running=True
     clock=pygame.time.Clock()
-
+    
     #random/input
+    temp=None
     ready=False  
     myVal=None
     move_next=False
     rand=False
     done=False
     in_font=pygame.font.SysFont("Comic Sans",12)
+    text_path=[]
+    text_path2=[]
     #texts
     my_font=pygame.font.SysFont("Impact",12)
-         
-    
+        
+    #bugs
+    end=None
     #slider rect
     knob_rect=pygame.Rect(SLIDER_CENTER-10,570,20,20)#for slider
     knob_rect.center=(SLIDER_CENTER,580)#for slider
@@ -70,13 +82,25 @@ def initialise():
     #for lines
     myLines=[]
 
+    #display of dijkstra
+    copy_arr=[]
+
     while running:
         screen.fill("black")
         for event in pygame.event.get():
             
             if event.type==pygame.QUIT:
                 running=False
+            
             if event.type==pygame.KEYDOWN:
+                if event.key==pygame.K_r:
+                    my_node=[]
+                    btn.msg="confirm node"
+                    slide_color="blue"
+                    btn.color="blue"
+                    count_input=0
+                    end=None 
+                    initialise()
                 if event.key==pygame.K_BACKSPACE and user_text:
                     user_text=user_text[:-1]
             if event.type==pygame.MOUSEBUTTONDOWN:
@@ -90,9 +114,14 @@ def initialise():
                         btn.msg="   start"
                         ready=True
                     elif btn.msg=="   start" and done:
-                        btn.color="purple"
-                        btn.msg="   stop"
-                    else:
+                        nodeArr=Dijkstra(copy_arr,myLines)
+                        if nodeArr:
+                            btn.color="purple"
+                            btn.msg="   stop"
+                        else:
+                            btn.color="red"
+                            btn.msg="   Error"
+                    elif btn.msg=="   stop":
                         btn.msg="   start"
                         btn.color="blue"
 
@@ -112,11 +141,15 @@ def initialise():
                     elif j.collidepoint(pygame.mouse.get_pos()):
                         move_next=True
                 if random_btn_rect.collidepoint(pygame.mouse.get_pos()):
-                    for i in range(len(my_node)):
-                        for k in  my_node[i].path_dic:
-                            my_node[i].path_dic[k]=randint(1,100)
-                    ready=False
-                    done=True
+                    if btn.msg=="   start":
+                        for k in myLines:
+                            my_rand=randint(1,100)
+                            my_node[int(k[0][0])].path_dic[k[0][1]]=my_rand
+                            text_path.append(in_font.render(str(my_rand),False,(255,255,255)))
+                    
+                            
+                        ready=False
+                        done=True
 
 
 
@@ -143,10 +176,11 @@ def initialise():
                                 temp=str(end_vertex.type)+str(start_vertex.type)
                             break
                     
+                    
                     if start!=end:
                         pack=[temp,start,end,"grey"]
                         if pack not in myLines:
-                            my_node[int(temp[0:1])].path_dic[temp[1:]]=None
+                            #my_node[int(temp[0:1])].path_dic[temp[1:]]=None
                             myLines.append(pack)
                     draw_edge=False
             
@@ -160,7 +194,17 @@ def initialise():
         if draw_edge and btn.msg=="confirm lines":
             pygame.draw.line(screen,"gold",start,pygame.mouse.get_pos())
         #drawing nodes
-        draw_nodes(int((knob_rect.centerx-SLIDER_CENTER)/30)+4,screen)#change for node
+        if btn.msg=="confirm node":
+            init_nodes(int((knob_rect.centerx-SLIDER_CENTER)/30)+4,screen)#change for node
+            
+        else:
+            draw_nodes(int((knob_rect.centerx-SLIDER_CENTER)/30)+4,screen)#change for node
+            if len(copy_arr)!=len(my_node):
+                for myNodes in my_node:
+                    if myNodes not in copy_arr:
+                        copy_arr.append(Decoy(myNodes.msg,myNodes.path_dic))
+            
+            
 
         if myLines:
             for line in myLines:
@@ -175,8 +219,8 @@ def initialise():
         for i,N in enumerate(my_node):
             txt2=my_font.render(str(i),False,(0,0,0))
             screen.blit(txt2,(N.posx-4,N.posy-7))
-            home_text=my_font.render(N.msg,False,(255,255,255))
-            screen.blit(home_text,(N.posx-4,N.posy-25))#3 left 158 up
+            home_text=my_font.render(N.msg,False,(0,255,255))
+            screen.blit(home_text,(N.posx-4,N.posy+25))#3 left 158 up
 
 
         #slider section
@@ -199,21 +243,44 @@ def initialise():
                 screen.blit(ts,(635,165))
                 if move_next:
                     my_node[i1].path_dic[i2]=myVal
-                    
+                    text_path2.append(in_font.render(str(myVal),False,(255,255,255)))
                     myVal=None
                     move_next=False
                     count_input=(count_input+1)%10
                     user_text=''
             else:
                 done=True
+        
+        
             
-                 
+        #before start
+        if done:
+            
+            for i,val in enumerate(myLines):
+                my_x=(my_node[int(val[0][0])].posx+my_node[int(val[0][1])].posx)/2
+                my_y=(my_node[int(val[0][0])].posy+my_node[int(val[0][1])].posy)/2
+                if my_x==my_node[int(val[0][0])].posx:
+                    my_y-=60
+                if my_y==my_node[int(val[0][0])].posy:
+                    my_x-=50
+                   
+                if text_path:
+                    screen.blit(text_path[i],(my_x,my_y))
+                else:
+                    screen.blit(text_path2[i],(my_x,my_y))
+        
+        help_text=in_font.render("press 'r' to restart", False,(255,255,255))
+        screen.blit(help_text,(190,690))
+
 
         pygame.display.update()
         clock.tick(60)
     pygame.quit()
 
-def draw_nodes(n,surf):
+
+
+
+def init_nodes(n,surf):
     global my_node
     
     c=[300,250]
@@ -224,9 +291,20 @@ def draw_nodes(n,surf):
         y=c[1]-a*math.cos(2*math.pi*k/n)
         my_node.append(Node(x,y,k))
         my_node[k].draw_node(surf)
+        
     my_node[0].msg="0"
 
-        
+def draw_nodes(n,surf):
+    global my_node
+    c=[300,250]
+    a=150
+    for k in range(0,n): 
+        x=-a*math.sin(2*math.pi*k/n)+c[0]
+        y=c[1]-a*math.cos(2*math.pi*k/n)
+        my_node[k].posx=x
+        my_node[k].posy=y
+        my_node[k].draw_node(surf)
+
 def coords(position):
     pygame.font.init()
     my_font=pygame.font.SysFont("arial",10) 
@@ -259,12 +337,34 @@ def check_count(lines):
     msg=lines[count_input][0][0]+' -> '+lines[count_input][0][1]+' : '
     return int(lines[count_input][0][0]),lines[count_input][0][1],msg,True
 
-
+def Dijkstra(a,myLines):
     
-
-
-
-
+    if len(a)>len(myLines):
+        return None
+    for i,n in enumerate(a):
+        for k in n.path_dic:
+            if n.path_dic[k] is None:
+                return None
+            t2=n.path_dic[k]+int(n.msg)
+            t1=a[int(k)].msg
+            if t1=='∞':
+                a[int(k)].msg=str(t2)
+                a[int(k)].direction+=n.direction+str(i)+k
+            else:
+                if int(t1)>t2:
+                    a[int(k)].msg=str(t2)
+                    a[int(k)].direction=n.direction+str(i)+k
+    return a
 
 initialise()
+
+##when checking-out/pushing upload to test branch before merging.
+##git add .
+##git commit -m <message>
+##git push -u origin test (next time, drop the -u)
+
+#when merging
+#git checkout main
+#git merge test
+#git push origin main
 
