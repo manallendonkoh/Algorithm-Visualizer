@@ -30,11 +30,11 @@ class Node:
         self.posy=pos_y
         self.mode=0
         self.type=type
-        
+        self.direction=''
         self.path_dic={}
         self.rect=pygame.Rect(pos_x-10,pos_y-10,20,20)
         self.rect.center=(pos_x,pos_y)
-        self.mode_dic={0:"grey",1:"red",2:"green"}
+        self.mode_dic={0:"grey",1:"cyan",2:"green"}
         self.msg="∞"
     def draw_node(self,surf):
         pygame.draw.circle(surf,self.mode_dic[self.mode],(self.posx,self.posy),10)
@@ -84,6 +84,9 @@ def initialise():
 
     #display of dijkstra
     copy_arr=[]
+    animation=False
+    count_a=0
+    
 
     while running:
         screen.fill("black")
@@ -114,7 +117,8 @@ def initialise():
                         btn.msg="   start"
                         ready=True
                     elif btn.msg=="   start" and done:
-                        nodeArr=Dijkstra(copy_arr,myLines)
+                        nodeArr,sequence=Dijkstra(copy_arr,myLines)
+                        animation=True
                         if nodeArr:
                             btn.color="purple"
                             btn.msg="   stop"
@@ -182,6 +186,7 @@ def initialise():
                         if pack not in myLines:
                             #my_node[int(temp[0:1])].path_dic[temp[1:]]=None
                             myLines.append(pack)
+                            myLines=sorted(myLines)
                     draw_edge=False
             
 
@@ -272,6 +277,23 @@ def initialise():
         help_text=in_font.render("press 'r' to restart", False,(255,255,255))
         screen.blit(help_text,(190,690))
 
+        #animation section
+
+        if animation:
+            
+            if count_a<len(myLines):
+                my_result=animate(myLines[int(count_a)],None,screen,myLines,nodeArr)
+                count_a+=0.01
+            else:
+                #print(my_node[len(my_node)-1].direction)
+                my_result=animate(None,my_node[len(my_node)-1].direction,screen,myLines,nodeArr)
+                my_result=True
+            if my_result:
+                #print(my_node[len(my_node)-1].direction)
+                animation=False
+
+
+
 
         pygame.display.update()
         clock.tick(60)
@@ -338,23 +360,90 @@ def check_count(lines):
     return int(lines[count_input][0][0]),lines[count_input][0][1],msg,True
 
 def Dijkstra(a,myLines):
-    
+    sequence=''
     if len(a)>len(myLines):
         return None
     for i,n in enumerate(a):
         for k in n.path_dic:
             if n.path_dic[k] is None:
                 return None
-            t2=n.path_dic[k]+int(n.msg)
-            t1=a[int(k)].msg
-            if t1=='∞':
-                a[int(k)].msg=str(t2)
-                a[int(k)].direction+=n.direction+str(i)+k
+            if n.msg=='∞' and a[int(k)].msg!='∞':
+                t2=n.path_dic[k]+int(a[int(k)].msg)
+                t1=n.msg
+                if t1=='∞':
+                    n.msg=str(t2)
+                    n.direction=a[int(k)].direction+k+str(i)
+                else:
+                    if int(t1)>t2:
+                        n.msg=str(t2)
+                        n.direction=a[int(k)].direction+k+str(i)
+                sequence+=a[int(k)].direction+str(i)+k
             else:
-                if int(t1)>t2:
+                t2=n.path_dic[k]+int(n.msg)
+                t1=a[int(k)].msg
+                if t1=='∞':
                     a[int(k)].msg=str(t2)
                     a[int(k)].direction=n.direction+str(i)+k
-    return a
+                else:
+                    if int(t1)>t2:
+                        a[int(k)].msg=str(t2)
+                        a[int(k)].direction=n.direction+str(i)+k
+                sequence+=n.direction+str(i)+k
+            
+    return a,sequence
+
+
+def animate(line,sequence,screen,myLines,copy_arr):
+    global my_node
+    start=pygame.time.get_ticks()
+    
+
+
+    if sequence and not line:
+        for i in range(0,len(sequence),2):
+            for k in myLines:
+                if k[0]==(sequence[i]+sequence[i+1]):
+                    k[3]="green"
+                    k1=k
+            my_node[int(sequence[i])].mode=2
+            my_node[int(sequence[i+1])].mode=2
+            pygame.draw.circle(screen,my_node[int(sequence[i])].mode_dic[my_node[int(sequence[i])].mode],(my_node[int(sequence[i])].posx,my_node[int(sequence[i])].posy),10)
+            pygame.draw.circle(screen,my_node[int(sequence[i+1])].mode_dic[my_node[int(sequence[i+1])].mode],(my_node[int(sequence[i+1])].posx,my_node[int(sequence[i+1])].posy),10)
+            
+            pygame.draw.line(screen,k1[3],k1[1],k1[2])     
+        return True   
+
+    my_node[int(line[0][0])].mode=1
+    my_node[int(line[0][1])].mode=1   
+    
+    while not sequence:
+        line[3]="cyan"
+        pygame.draw.line(screen,line[3],line[1],line[2])
+        if abs(pygame.time.get_ticks()-start)>=60000:
+            pygame.draw.circle(screen,my_node[int(line[0][0])].mode_dic[my_node[int(line[0][0])].mode],(my_node[int(line[0][0])].posx,my_node[int(line[0][0])].posy),10)
+                  
+        if abs(pygame.time.get_ticks()-start)>=120000:
+
+            pygame.draw.circle(screen,my_node[int(line[0][1])].mode_dic[my_node[int(line[0][1])].mode],(my_node[int(line[0][1])].posx,my_node[int(line[0][1])].posy),10)
+            
+        break
+    
+    my_node[int(line[0][1])].msg=copy_arr[int(line[0][1])].msg
+    my_node[int(line[0][1])].direction=copy_arr[int(line[0][1])].direction
+    
+    if abs(pygame.time.get_ticks()-start)>=200000:
+        my_node[int(line[0][0])].mode=0
+        my_node[int(line[0][1])].mode=0
+        line[3]="grey"
+    return False
+    
+
+
+
+
+
+
+
 
 initialise()
 
