@@ -447,13 +447,5 @@ def animate(line,sequence,screen,myLines,copy_arr):
 
 initialise()
 
-##when checking-out/pushing upload to test branch before merging.
-##git add .
-##git commit -m <message>
-##git push -u origin test (next time, drop the -u)
 
-#when merging
-#git checkout main
-#git merge test
-#git push origin main
 
